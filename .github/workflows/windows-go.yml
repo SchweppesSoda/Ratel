@@ -1,0 +1,53 @@
+name: Windows Go
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-go:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: "0"
+      GOWORK: "off"
+      GOTOOLCHAIN: local
+      GOFLAGS: "-mod=readonly -p=2 -buildvcs=false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+      - run: go mod download
+      - run: go mod verify
+      - run: go test -count=1 -parallel=2 -p=1 ./...
+        env:
+          GOPROXY: "off"
+          # Store fixtures compare canonical paths. The Windows profile TEMP may use an 8.3 alias.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+      - run: go vet ./...
+        env:
+          GOPROXY: "off"
+      - run: go run ./tools/ratel-dist -out dist
+        env:
+          GOPROXY: "off"
+      - run: go run ./tools/ratel-dist/verify dist proof
+        env:
+          GOPROXY: "off"
+      - name: Check extracted PowerShell shortcut
+        shell: pwsh
+        run: |
+          . ./proof/windows/shell/ratel.ps1
+          Enable-RatelShortcut
+          if ((ra --version) -cne '0.1.0' -or $LASTEXITCODE) { throw 'Unexpected version' }
+          Disable-RatelShortcut
+          if (Get-Alias ra -ErrorAction SilentlyContinue) { throw 'Shortcut still active' }

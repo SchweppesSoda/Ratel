@@ -1,0 +1,167 @@
+package native
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"github.com/SchweppesSoda/Ratel/internal/agy"
+	"github.com/SchweppesSoda/Ratel/internal/hostfs"
+	"modernc.org/sqlite"
+)
+
+// ReadOnlySQLite projects a single private SQLite snapshot and revalidates the
+// source database and sidecars. An original WAL without shm is never opened
+// by SQLite itself, which would otherwise be allowed to create -shm in place.
+func ReadOnlySQLite(root, src string, project func(context.Context, *sql.Tx) error) error {
+	if project == nil {
+		return unproven
+	}
+	return withSQLiteCopy(root, src, func(ctx context.Context, db *sql.DB) error {
+		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		return project(ctx, tx)
+	})
+}
+
+// SQLiteBackupImage uses SQLite's online backup into an empty database. A raw
+// file copy does not reproduce the schema cookie or fold committed WAL pages.
+func SQLiteBackupImage(root, src string, maxBytes int64) ([]byte, error) {
+	var image []byte
+	err := withSQLiteCopy(root, src, func(ctx context.Context, db *sql.DB) error {
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		var pages, size int64
+		if err = conn.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages); err != nil {
+			return err
+		}
+		if err = conn.QueryRowContext(ctx, "PRAGMA page_size").Scan(&size); err != nil {
+			return err
+		}
+		if size <= 0 || pages <= 0 || maxBytes <= 0 || pages > maxBytes/size {
+			return errors.New("SQLite backup exceeds observation budget")
+		}
+		path, release, err := agy.PrivateReplicaFile(os.TempDir())
+		if err != nil {
+			return err
+		}
+		defer release()
+		err = conn.Raw(func(raw any) error {
+			src, ok := raw.(interface {
+				NewBackup(string) (*sqlite.Backup, error)
+			})
+			if !ok {
+				return errors.New("SQLite backup unavailable")
+			}
+			b, e := src.NewBackup(path)
+			if e != nil {
+				return e
+			}
+			for {
+				if e = ctx.Err(); e != nil {
+					b.Finish()
+					return e
+				}
+				more, stepErr := b.Step(256)
+				if stepErr != nil {
+					b.Finish()
+					return stepErr
+				}
+				if !more {
+					return b.Finish()
+				}
+			}
+		})
+		if err != nil {
+			return err
+		}
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		image, err = hostfs.ReadMetadata(path, info, maxBytes)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return image, nil
+}
+
+func withSQLiteCopy(root, src string, project func(context.Context, *sql.DB) error) error {
+	if hostfs.Local(root) == "" || hostfs.Local(src) == "" {
+		return unproven
+	}
+	rel, e := filepath.Rel(root, src)
+	if e != nil || rel == "." || !filepath.IsLocal(rel) {
+		return unproven
+	}
+	srcFence, e := hostfs.FenceDirectory(filepath.Dir(src))
+	if e != nil {
+		return e
+	}
+	defer srcFence()
+	rootInfo, e := observed(root, "dir")
+	if e != nil {
+		return e
+	}
+	scratch, e := filepath.Abs(os.TempDir())
+	if e != nil {
+		return e
+	}
+	if r, e := filepath.Rel(root, scratch); e == nil && (r == "." || filepath.IsLocal(r)) {
+		return errors.New("native private copy would be inside source")
+	}
+	if _, e = localDir(scratch); e != nil {
+		return e
+	}
+	path, release, e := agy.PrivateReplicaFile(scratch)
+	if e != nil {
+		return e
+	}
+	defer release()
+	before, e := dbFiles(src, path)
+	if e != nil {
+		return e
+	}
+	if _, ok := before[""]; !ok {
+		return os.ErrNotExist
+	}
+	p := filepath.ToSlash(path)
+	if runtime.GOOS == "windows" {
+		p = "/" + p
+	}
+	u := url.URL{Scheme: "file", Path: p, RawQuery: url.Values{"mode": {"ro"}, "_pragma": {"query_only=on", "trusted_schema=off", "busy_timeout=1000"}}.Encode()}
+	db, e := sql.Open("sqlite", u.String())
+	if e != nil {
+		return e
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	e = project(ctx, db)
+	if e != nil {
+		return e
+	}
+	after, e := dbFiles(src, "")
+	if e != nil || !same(before, after) {
+		return changed
+	}
+	end, e := observed(root, "dir")
+	if e != nil || !os.SameFile(rootInfo, end) {
+		return changed
+	}
+	return nil
+}
