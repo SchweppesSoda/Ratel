@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Authentication Management"
+  short_description: "Diagnose and verify local Agent sign-ins"
+  default_prompt: "Use $agent-auth-management to identify the selected client's authentication source and verify its login status."

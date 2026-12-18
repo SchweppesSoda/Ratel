@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Management"
+  short_description: "Manage Skill distribution, routing and loading checks"
+  default_prompt: "Use $skill-management to check a Skill's source, project assignment and client loading."

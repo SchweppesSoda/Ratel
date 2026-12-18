@@ -1,0 +1,159 @@
+{
+  "snapshots": [
+    {
+      "snapshot": {
+        "version": 3,
+        "workspaces": [],
+        "active": null,
+        "selected": 0
+      },
+      "sha256": "2198d77535592b6ee86ec31094cf6f5a888d55e464fdcc9275267b839d9fe968"
+    },
+    {
+      "snapshot": {
+        "version": 3,
+        "workspaces": [
+          {
+            "identity_cwd": "/synthetic/project",
+            "tabs": [
+              {
+                "layout": {
+                  "Pane": 0
+                },
+                "panes": {
+                  "0": {
+                    "cwd": "/synthetic/project"
+                  }
+                },
+                "zoomed": false
+              }
+            ]
+          }
+        ],
+        "active": 0,
+        "selected": 0
+      },
+      "sha256": "b27463340e91fbb21db6ce76898a45eae8b23ccb685eaabdbd15e6ea7ca17336"
+    },
+    {
+      "snapshot": {
+        "version": 3,
+        "workspaces": [
+          {
+            "identity_cwd": "/synthetic/project",
+            "tabs": [
+              {
+                "layout": {
+                  "Split": {
+                    "direction": "Vertical",
+                    "ratio": 0.33,
+                    "first": {
+                      "Pane": 0
+                    },
+                    "second": {
+                      "Pane": 42
+                    }
+                  }
+                },
+                "panes": {
+                  "0": {
+                    "cwd": "/synthetic/project",
+                    "label": "甲 <&> ",
+                    "agent_name": "Assistant",
+                    "managed_agent_kind": "Codex",
+                    "launch_argv": [
+                      "codex",
+                      "resume",
+                      "a"
+                    ],
+                    "agent_session": {
+                      "source": "herdr:codex",
+                      "agent": "codex",
+                      "kind": "id",
+                      "value": "synthetic-a"
+                    }
+                  },
+                  "42": {
+                    "cwd": "/synthetic/project",
+                    "agent_resume": {
+                      "source": "herdr:claude",
+                      "agent": "claude",
+                      "argv": [
+                        "claude",
+                        "--resume",
+                        "b"
+                      ]
+                    }
+                  }
+                },
+                "zoomed": false,
+                "focused": 42,
+                "root_pane": 0,
+                "custom_name": "台 签",
+                "future_field": false
+              }
+            ],
+            "id": "space-a",
+            "custom_name": "Project",
+            "public_pane_numbers": {
+              "42": 2,
+              "0": 1
+            },
+            "public_tab_numbers": [
+              1
+            ],
+            "next_public_tab_number": 2,
+            "next_public_pane_number": 3,
+            "worktree_space": {
+              "key": "work",
+              "label": "Work",
+              "repo_root": "/synthetic/project",
+              "checkout_path": "/synthetic/project/clone",
+              "is_linked_worktree": true
+            }
+          }
+        ],
+        "active": 0,
+        "selected": 0,
+        "collapsed_space_keys": [
+          "Z",
+          "a",
+          "甲",
+          "a"
+        ],
+        "sidebar_width": 65535,
+        "future_field": true
+      },
+      "sha256": "e5837dda6ebbe0f527172d8a3b79876a8558694f30dc323d86da03626c3d3471"
+    }
+  ],
+  "float_base": {
+    "version": 3,
+    "workspaces": [
+      {
+        "identity_cwd": "/synthetic/project",
+        "tabs": [
+          {
+            "layout": {
+              "Pane": 0
+            },
+            "panes": {
+              "0": {
+                "cwd": "/synthetic/project"
+              }
+            },
+            "zoomed": false
+          }
+        ]
+      }
+    ],
+    "active": 0,
+    "selected": 0,
+    "collapsed_space_keys": [
+      "z",
+      "项目",
+      "a",
+      "z"
+    ]
+  }
+}
